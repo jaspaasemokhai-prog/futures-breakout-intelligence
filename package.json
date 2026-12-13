@@ -1,0 +1,12 @@
+{
+  "name": "futures-breakout-intelligence",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Futures breakout scanner with a server-side Binance API proxy",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
