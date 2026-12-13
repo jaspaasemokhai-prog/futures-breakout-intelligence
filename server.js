@@ -39,8 +39,16 @@ function fetchJson(url, timeout = 12000) {
       res.setEncoding("utf8");
       res.on("data", chunk => body += chunk);
       res.on("end", () => {
-        if (res.statusCode < 200 || res.statusCode >= 300) {
-          return reject(new Error("Binance HTTP " + res.statusCode));
+        if (res.statusCode >= 300 && res.statusCode < 400) {
+  return reject(new Error(
+    "Binance redirect: " +
+    (res.headers.location || "No redirect URL provided")
+  ));
+}
+
+if (res.statusCode < 200 || res.statusCode >= 300) {
+  return reject(new Error("Binance HTTP " + res.statusCode));
+}
         }
         try {
           resolve(JSON.parse(body));
