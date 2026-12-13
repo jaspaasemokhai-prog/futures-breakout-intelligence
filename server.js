@@ -229,14 +229,17 @@ const server = http.createServer(async (req, res) => {
 
   if (routes.has(parsed.pathname)) {
     const allowed = new Set(["symbol", "interval", "limit", "period"]);
-    for (const key of parsed.searchParams.keys()) {
+    const cleanParams = new URLSearchParams();
+    for (const [key, value] of parsed.searchParams) {
+      if (key.startsWith("utm_") || key === "fbclid" || key === "gclid") continue;
       if (!allowed.has(key)) {
         res.writeHead(400, { "Content-Type": "application/json" });
         return res.end(JSON.stringify({ error: `Unsupported parameter: ${key}` }));
       }
+      cleanParams.set(key, value);
     }
     try {
-      const data = await getData(parsed.pathname, parsed.searchParams);
+      const data = await getData(parsed.pathname, cleanParams);
       res.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store" });
       return res.end(JSON.stringify(data));
     } catch (err) {
@@ -246,25 +249,13 @@ const server = http.createServer(async (req, res) => {
   }
 
   const pathname = parsed.pathname === "/" ? "/index.html" : decodeURIComponent(parsed.pathname);
-  const publicDir = path.resolve(__dirname, "public");
+  const publicDir = path.resolve(__dirname);
   const file = path.resolve(publicDir, "." + pathname);
   if (!file.startsWith(publicDir + path.sep)) {
     res.writeHead(403);
     return res.end("Forbidden");
   }
   fs.readFile(file, (err, data) => {
-    // Backward-compatible fallback: the repository currently has index.html
-    // at its root rather than inside /public. Serve that file for the home page.
-    if (err && (pathname === "/index.html" || pathname === "/")) {
-      return fs.readFile(path.join(__dirname, "index.html"), (rootErr, rootData) => {
-        if (rootErr) {
-          res.writeHead(404, { "Content-Type": "text/plain" });
-          return res.end("Not found: add index.html to the repository root or public/ folder");
-        }
-        res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" });
-        res.end(rootData);
-      });
-    }
     if (err) {
       res.writeHead(404, { "Content-Type": "text/plain" });
       return res.end("Not found");
