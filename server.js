@@ -253,6 +253,18 @@ const server = http.createServer(async (req, res) => {
     return res.end("Forbidden");
   }
   fs.readFile(file, (err, data) => {
+    // Backward-compatible fallback: the repository currently has index.html
+    // at its root rather than inside /public. Serve that file for the home page.
+    if (err && (pathname === "/index.html" || pathname === "/")) {
+      return fs.readFile(path.join(__dirname, "index.html"), (rootErr, rootData) => {
+        if (rootErr) {
+          res.writeHead(404, { "Content-Type": "text/plain" });
+          return res.end("Not found: add index.html to the repository root or public/ folder");
+        }
+        res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" });
+        res.end(rootData);
+      });
+    }
     if (err) {
       res.writeHead(404, { "Content-Type": "text/plain" });
       return res.end("Not found");
