@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Futures Breakout Intelligence</title>
+<style>
+:root{--bg:#080f1e;--panel:#131e33;--panel2:#0d1729;--line:#263650;--muted:#9aa9bf;--text:#edf3ff;--blue:#3869e8;--green:#24c78a;--red:#f06a75;--amber:#f2b84b}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 Inter,system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif}
+main{max-width:1120px;margin:auto;padding:28px 20px 60px}.eyebrow{color:#8fa5c7;font-size:12px;letter-spacing:.13em;text-transform:uppercase;font-weight:700}
+h1{font-size:clamp(25px,4vw,36px);margin:5px 0 2px;letter-spacing:-.04em}.sub{color:var(--muted);margin:0 0 25px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:22px;padding:22px;margin:18px 0;box-shadow:0 12px 34px #0002}
+.controls{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:14px}.field{min-width:0}.field label{display:block;font-size:11px;color:#aab8ce;font-weight:800;margin:0 0 7px;text-transform:uppercase;letter-spacing:.03em}
+input,select{width:100%;height:48px;border-radius:13px;border:1px solid #2b3b57;background:#0b1527;color:var(--text);padding:0 13px;font:inherit;outline:none}
+input:focus,select:focus{border-color:#638cff;box-shadow:0 0 0 3px #3869e833}
+.actions{display:flex;align-items:end;gap:10px;grid-column:span 6;flex-wrap:wrap}
+button{height:48px;border:0;border-radius:13px;padding:0 22px;font-weight:800;font-size:15px;cursor:pointer;color:white;background:var(--blue)}
+button.secondary{background:#293a58}button:disabled{opacity:.5;cursor:wait}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:13px;margin-top:20px}
+.stat{border:1px solid var(--line);background:var(--panel2);border-radius:15px;padding:17px;min-height:98px;color:var(--muted)}
+.stat strong{display:block;color:var(--text);font-size:26px;margin-top:5px;font-variant-numeric:tabular-nums}
+.status{margin:18px 0 0;color:var(--muted);font-size:13px;min-height:20px}.status.error{color:#ff9aa3}.status.good{color:#69dfb0}
+.panel h2{font-size:19px;margin:0 0 14px;letter-spacing:-.02em}
+.tablewrap{overflow:auto}table{width:100%;border-collapse:collapse;min-width:820px}th,td{text-align:left;padding:13px 12px;border-bottom:1px solid var(--line);white-space:nowrap}th{font-size:11px;color:#9eafc8;text-transform:uppercase;letter-spacing:.04em}td{font-size:13px}
+.coin{font-weight:800}.muted{color:var(--muted)}.pill{display:inline-block;padding:4px 9px;border-radius:30px;font-size:11px;font-weight:800}
+.bull{background:#123d35;color:#5be0b1}.bear{background:#48242d;color:#ff9ba5}.neutral{background:#303b50;color:#c0cee2}
+.score{font-weight:900}.meter{height:5px;width:72px;background:#293950;border-radius:8px;display:inline-block;vertical-align:middle;margin-left:7px;overflow:hidden}.meter i{display:block;height:100%;background:#4b85ff}
+.note{color:var(--muted);font-size:13px}.legend{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}.legend div{padding:12px 14px;background:var(--panel2);border:1px solid var(--line);border-radius:12px;color:#b9c7da;font-size:13px}
+.legend b{color:var(--text)}.footer{font-size:12px;color:#8495af;text-align:center;margin-top:28px}
+@media(max-width:760px){main{padding:22px 13px 45px}.panel{padding:16px;border-radius:18px}.controls{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.actions{grid-column:span 2}.stats{grid-template-columns:repeat(2,1fr)}.stat{padding:13px;min-height:88px}.stat strong{font-size:23px}.legend{grid-template-columns:1fr}}
+</style></head>
+<body><main>
+<div class="eyebrow">Crypto derivatives scanner</div>
+<h1>Futures Breakout Intelligence</h1>
+<p class="sub">Candles · volume · open interest · funding · long/short positioning</p>
+<section class="panel">
+<div class="controls">
+<div class="field"><label>Chart timeframe</label><select id="tf"><option>5m</option><option selected>15m</option><option>30m</option><option>1h</option><option>4h</option></select></div>
+<div class="field"><label>OI comparison window</label><select id="oiWindow"><option>5m</option><option selected>15m</option><option>30m</option><option>1h</option><option>4h</option></select></div>
+<div class="field"><label>Minimum score</label><select id="minScore"><option value="3">3 / 8</option><option selected value="4">4 / 8</option><option value="5">5 / 8</option><option value="6">6 / 8</option><option value="7">7 / 8</option></select></div>
+<div class="field"><label>Volume multiplier</label><select id="volMult"><option>1.5</option><option selected>2</option><option>2.5</option><option>3</option><option>4</option></select></div>
+<div class="field"><label>Max price (USD)</label><input id="maxPrice" type="number" min="0" step="any" value="0.10"></div>
+<div class="field"><label>Contracts to scan</label><select id="limit"><option>10</option><option selected>20</option><option>30</option><option>50</option></select></div>
+
+<div class="actions"><button id="scan">Scan futures</button><button class="secondary" id="auto">Start auto-scan</button><span class="note" id="lastRun">Not scanned yet</span></div>
+</div>
+<div class="stats">
+<div class="stat">Contracts analysed<strong id="analysed">—</strong></div>
+<div class="stat">Bullish setups<strong id="bullish">—</strong></div>
+<div class="stat">OI rising<strong id="oiRising">—</strong></div>
+<div class="stat">Strong setups (6+)<strong id="strong">—</strong></div>
+</div>
+<div id="status" class="status">Ready. This edition uses a local server proxy so the browser does not call Binance directly.</div>
+</section>
+<section class="panel"><h2>Futures signals and positioning</h2><div class="tablewrap"><table><thead><tr><th>Contract</th><th>Price</th><th>Score</th><th>Volume</th><th>OI change</th><th>Funding</th><th>Long/short</th><th>Signal</th></tr></thead><tbody id="rows"><tr><td colspan="8" class="muted">No scan results yet.</td></tr></tbody></table></div></section>
+<section class="panel"><h2>How to interpret</h2><div class="legend">
+<div><b>Volume expansion:</b> latest closed candle volume compared with the average of the previous 20 candles.</div>
+<div><b>Open interest:</b> rising OI means more contracts are open, not that buyers dominate. Rising OI plus rising price can support a bullish read.</div>
+<div><b>Funding rate:</b> positive funding means longs pay shorts; very positive funding can mean crowded longs.</div>
+<div><b>Long/short ratio:</b> account positioning is context, not proof of direction. Ratios above 1 indicate more long accounts.</div>
+<div><b>Breakout candle:</b> checks whether the latest closed candle closes above the prior 20-candle high, with bullish body and rising price.</div>
+<div><b>Score:</b> 8 checks: volume surge, price rise, breakout, bullish candle, rising OI, positive OI/price alignment, funding not overheated, and long/short context.</div>
+</div><p class="note">Signals are screening indicators, not guaranteed predictions or financial advice. Always verify liquidity, spread, news and risk before trading.</p></section>
+<div class="footer">Live Binance USD-M data through the included server proxy · Research only, not trade execution</div>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+let timer=null, busy=false;
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const fmt=(n,d=6)=>Number.isFinite(n)?Number(n).toLocaleString(undefined,{maximumFractionDigits:d}):'—';
+const pct=n=>Number.isFinite(n)?(n>=0?'+':'')+(n*100).toFixed(2)+'%':'—';
+function intervalMs(v){return ({'5m':300000,'15m':900000,'30m':1800000,'1h':3600000,'4h':14400000})[v]||900000}
+function setStatus(msg,kind=''){ $('status').textContent=msg;$('status').className='status '+kind; }
+async function getJSON(base,path){
+ const res=await fetch(base+path,{cache:'no-store'});
+ if(!res.ok) throw new Error('HTTP '+res.status+' for '+path);
+ return res.json();
+}
+async function scan(){
+ if(busy)return;busy=true;$('scan').disabled=true;setStatus('Loading futures market data…');
+ const base='', tf=$('tf').value, oiWin=$('oiWindow').value;
+ try{
+  const [exchange,tickers]=await Promise.all([getJSON(base,'/api/exchangeInfo'),getJSON(base,'/api/ticker24hr')]);
+  const tradable=new Set(exchange.symbols.filter(s=>s.contractType==='PERPETUAL'&&s.quoteAsset==='USDT'&&s.status==='TRADING').map(s=>s.symbol));
+  const max=Number($('maxPrice').value)||Infinity;
+  const candidates=tickers.filter(t=>tradable.has(t.symbol)&&Number(t.lastPrice)>0&&Number(t.lastPrice)<=max)
+    .sort((a,b)=>Number(b.quoteVolume)-Number(a.quoteVolume)).slice(0,Number($('limit').value));
+  if(!candidates.length)throw new Error('No matching USDT perpetual contracts found. Increase the max price or check the filters.');
+  const results=[];let completed=0;
+  // Small concurrency helps avoid public API rate limits.
+  for(let i=0;i<candidates.length;i+=3){
+   const batch=candidates.slice(i,i+3);
+   const batchResults=await Promise.all(batch.map(async t=>{
+    try{return await analyse(base,t,tf,oiWin,Number($('volMult').value));}
+    catch(e){return {symbol:t.symbol,price:Number(t.lastPrice),error:e.message};}
+   }));
+   results.push(...batchResults);completed+=batch.length;setStatus(`Analysing contracts… ${completed}/${candidates.length}`);await sleep(180);
+  }
+  const valid=results.filter(x=>!x.error).sort((a,b)=>b.score-a.score||b.volumeRatio-a.volumeRatio);
+  $('analysed').textContent=String(results.length);
+  $('bullish').textContent=String(valid.filter(x=>x.signal==='BULLISH').length);
+  $('oiRising').textContent=String(valid.filter(x=>x.oiChange>0).length);
+  $('strong').textContent=String(valid.filter(x=>x.score>=6).length);
+  const filtered=valid.filter(x=>x.score>=Number($('minScore').value));
+  $('rows').innerHTML=filtered.length?filtered.map(renderRow).join(''):`<tr><td colspan="8" class="muted">Scan complete. No contracts met the minimum score. Try a lower score or wider price limit.</td></tr>`;
+  $('lastRun').textContent='Updated '+new Date().toLocaleTimeString();
+  const errors=results.filter(x=>x.error).length;
+  setStatus(`Scan complete: ${results.length} contracts checked, ${filtered.length} setups passed.${errors?' '+errors+' contracts had incomplete data.':''}`,'good');
+ }catch(e){
+  setStatus('Unable to complete scan: '+e.message+'. If the server cannot reach Binance, check your internet connection or try again later.','error');
+ }finally{busy=false;$('scan').disabled=false;}
+}
+async function analyse(base,t,tf,oiWin,volMult){
+ const symbol=t.symbol;
+ const [klines,oiNow,oiHist,funding,ratio]=await Promise.all([
+  getJSON(base,`/api/klines?symbol=${symbol}&interval=${tf}&limit=30`),
+  getJSON(base,`/api/openInterest?symbol=${symbol}`),
+  getJSON(base,`/api/openInterestHist?symbol=${symbol}&period=${oiWin}&limit=2`),
+  getJSON(base,`/api/fundingRate?symbol=${symbol}&limit=1`),
+  getJSON(base,`/api/longShortRatio?symbol=${symbol}&period=${oiWin}&limit=1`)
+ ]);
+ const candles=klines.slice(0,-1).map(k=>({o:+k[1],h:+k[2],l:+k[3],c:+k[4],v:+k[5]}));
+ if(candles.length<22)throw new Error('Not enough candle history');
+ const last=candles[candles.length-1],prev=candles.slice(-21,-1);
+ const avgVol=prev.reduce((s,c)=>s+c.v,0)/prev.length,volumeRatio=avgVol?last.v/avgVol:0;
+ const priorHigh=Math.max(...candles.slice(-21,-1).map(c=>c.h));
+ const priceChange=last.c/prev[prev.length-1].c-1;
+ const oiChange=oiHist.length>=2&&Number(oiHist[0].sumOpenInterest)>0?Number(oiHist[1].sumOpenInterest)/Number(oiHist[0].sumOpenInterest)-1:0;
+ const fund=funding.length?Number(funding[0].fundingRate):NaN;
+ const ls=ratio.length?Number(ratio[0].longShortRatio):NaN;
+ const checks=[
+  volumeRatio>=volMult,
+  priceChange>0,
+  last.c>priorHigh,
+  last.c>last.o,
+  oiChange>0,
+  oiChange>0&&priceChange>0,
+  Number.isFinite(fund)&&fund<0.0005,
+  Number.isFinite(ls)&&ls>=1
+ ];
+ const score=checks.filter(Boolean).length;
+ const signal=score>=Number($('minScore').value)&&priceChange>0&&last.c>last.o?'BULLISH':(score>=Number($('minScore').value)&&priceChange<0?'BEARISH':'WATCH');
+ return {symbol,price:last.c,score,volumeRatio,oiChange,fund,ls,signal};
+}
+function renderRow(x){
+ const cls=x.signal==='BULLISH'?'bull':x.signal==='BEARISH'?'bear':'neutral';
+ return `<tr><td class="coin">${x.symbol}</td><td>${fmt(x.price,8)}</td><td><span class="score">${x.score}/8</span><span class="meter"><i style="width:${x.score/8*100}%"></i></span></td><td>${x.volumeRatio.toFixed(2)}x</td><td style="color:${x.oiChange>=0?'#5be0b1':'#ff9ba5'}">${pct(x.oiChange)}</td><td>${pct(x.fund)}</td><td>${Number.isFinite(x.ls)?x.ls.toFixed(2):'—'}</td><td><span class="pill ${cls}">${x.signal}</span></td></tr>`;
+}
+$('scan').addEventListener('click',scan);
+$('auto').addEventListener('click',()=>{
+ if(timer){clearInterval(timer);timer=null;$('auto').textContent='Start auto-scan';setStatus('Auto-scan stopped.');}
+ else{scan();timer=setInterval(scan,60000);$('auto').textContent='Stop auto-scan';setStatus('Auto-scan enabled: refreshing every 60 seconds.');}
+});
+</script></body></html>
